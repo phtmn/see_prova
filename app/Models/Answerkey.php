@@ -16,6 +16,7 @@ class Answerkey extends Model
         'subject',
         'question_count',
         'answer_type',
+        'feedbacks',
         'responses',
         'attachment',
     ];
@@ -26,6 +27,7 @@ class Answerkey extends Model
      */
     protected $casts = [
         'responses' => 'array',
+        'feedbacks' => 'array',
         'question_count' => 'integer',
     ];
 

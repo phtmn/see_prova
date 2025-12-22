@@ -43,4 +43,8 @@ return [
         'redirect' => env('FACEBOOK_REDIRECT'),
     ],
 
+    'gemini' => [
+    'key' => env('GEMINI_API_KEY'),
+    ],
+
 ];

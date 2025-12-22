@@ -6,6 +6,9 @@ use App\Models\Answerkey;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use App\Models\User;
+use Illuminate\Support\Str;
+use Google\Gemini\Laravel\Facades\Gemini;
+
 
 class AnswerkeyController extends Controller
 {
@@ -14,11 +17,9 @@ class AnswerkeyController extends Controller
      */
     public function index()
     {
-        $answerkeys = Answerkey::where('user_id', Auth::user()->id)->get();
-
-        // return view('answerkey.index', compact('answerkeys'));
-
-        return view('answerkey.index');
+        // Obtém gabaritos do usuário logado
+        $answerkeys = Answerkey::where('user_id', Auth::id())->latest()->get();
+        return view('answerkey.index', compact('answerkeys'));
     }
 
     /**
@@ -34,6 +35,8 @@ class AnswerkeyController extends Controller
      */
     public function store(Request $request)
     {
+
+        //dd($request->all());
         // 1. Validação dos dados
         $request->validate([
             'subject'        => 'required|string|max:255',
@@ -49,17 +52,18 @@ class AnswerkeyController extends Controller
 
             // 3. Preencher dados automáticos e do usuário
             $answerkey->user_id = Auth::id();
-            
+
             // Gera um código único de 8 caracteres (Ex: GK82S1PW)
-            $answerkey->code = Str::upper(Str::random(8)); 
-            
+            $answerkey->code = Str::upper(Str::random(8));
+
             $answerkey->subject = $request->subject;
             $answerkey->question_count = $request->question_count;
             $answerkey->answer_type = $request->answer_type;
-            
+
             // O Laravel converterá o array de respostas em JSON automaticamente 
             // graças ao $casts no Model que configuramos anteriormente
             $answerkey->responses = $request->answers;
+
 
             // 4. Tratar o upload do anexo
             if ($request->hasFile('attachment')) {
@@ -71,11 +75,12 @@ class AnswerkeyController extends Controller
             // 5. Salvar no banco
             $answerkey->save();
 
+            ProcessPdfWithGemini::dispatch($answerkey);
+
             // 6. Redirecionar com mensagem de sucesso
             return redirect()
                 ->route('answerkey.index')
                 ->with('success', 'Gabarito "' . $answerkey->code . '" criado com sucesso e pronto para correção com IA!');
-
         } catch (\Exception $e) {
             // Em caso de erro, volta para o formulário com o erro detalhado
             return redirect()
@@ -85,13 +90,18 @@ class AnswerkeyController extends Controller
         }
     }
 
-
+     
     /**
      * Display the specified resource.
      */
     public function show(Answerkey $answerkey)
     {
-        //
+        // Verifica se o gabarito pertence ao usuário logado por segurança
+        if ($answerkey->user_id !== Auth::id()) {
+            abort(403);
+        }
+
+        return view('answerkey.show', compact('answerkey'));
     }
 
     /**
